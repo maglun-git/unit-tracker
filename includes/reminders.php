@@ -23,6 +23,7 @@ function load_loan(int $id): ?array
 function reminder_type_for(array $loan): ?string
 {
     if (!empty($loan['returned_date'])) return null;
+    if (is_no_return($loan['due_date'])) return null; // kept for good: no reminders
     $days = days_until($loan['due_date']);
 
     if ($days > 0) {

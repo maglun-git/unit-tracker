@@ -37,7 +37,7 @@ page_header('Loans', $user);
     <td><?= h($l['person_name']) ?></td>
     <td><?= h($l['purpose']) ?><?= $l['customer'] ? ' · ' . h($l['customer']) : '' ?></td>
     <td><?= h($l['start_date']) ?></td>
-    <td><?= h($l['due_date']) ?></td>
+    <td><?= due_text($l['due_date']) ?></td>
     <td><?= h($l['returned_date']) ?></td>
     <td><a href="loan_edit.php?id=<?= $l['id'] ?>">Open</a></td>
   </tr>

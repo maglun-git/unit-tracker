@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $unitId = (int)($_POST['unit_id'] ?? 0);
         $personId = (int)($_POST['salesperson_id'] ?? 0);
         $start = $_POST['start_date'] ?? today();
-        $due = $_POST['due_date'] ?? '';
+        $due = !empty($_POST['no_return']) ? NO_RETURN_DATE : ($_POST['due_date'] ?? '');
         // Make sure the unit is not already out.
         $busy = q('SELECT 1 FROM loans WHERE unit_id = ? AND returned_date IS NULL', [$unitId])->fetch();
         if (!$unitId || !$personId || !$due || $due < $start) {
@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         q('INSERT INTO loans (unit_id, salesperson_id, purpose, customer, start_date, due_date, notes, created_by)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
             $unitId, $personId,
-            ($_POST['purpose'] ?? '') === 'POC' ? 'POC' : 'Demo',
+            posted_purpose(),
             trim($_POST['customer'] ?? '') ?: null,
             $start, $due,
             trim($_POST['notes'] ?? '') ?: null,
@@ -52,13 +52,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$loan) redirect('loans.php');
 
     if ($action === 'update') {
-        $due = $_POST['due_date'] ?? $loan['due_date'];
+        $due = !empty($_POST['no_return']) ? NO_RETURN_DATE : ($_POST['due_date'] ?? $loan['due_date']);
+        if ($due === '') $due = $loan['due_date'];
         if ($due < $loan['start_date']) {
             flash('The due date cannot be before the start date.', 'err');
             redirect('loan_edit.php?id=' . $id);
         }
         q('UPDATE loans SET purpose = ?, customer = ?, due_date = ?, notes = ? WHERE id = ?', [
-            ($_POST['purpose'] ?? '') === 'POC' ? 'POC' : 'Demo',
+            posted_purpose($loan['purpose']),
             trim($_POST['customer'] ?? '') ?: null,
             $due,
             trim($_POST['notes'] ?? '') ?: null,
@@ -127,19 +128,17 @@ if (!$id) {
           <?php endforeach; ?>
         </select>
       </label>
-      <label>Purpose
-        <select name="purpose"><option>Demo</option><option>POC</option></select>
-      </label>
+      <label>Purpose <?= purpose_select() ?></label>
       <label>Customer / project (optional) <input name="customer"></label>
-      <div class="cols">
-        <label>Sent out <input type="date" name="start_date" value="<?= today() ?>" required></label>
-        <label>Due back <input type="date" name="due_date" value="<?= $defaultDue ?>" required></label>
-      </div>
+      <label>Sent out <input type="date" name="start_date" value="<?= today() ?>" required></label>
+      <label class="check"><input type="checkbox" name="no_return"> Will not be returned</label>
+      <label>Due back <input type="date" name="due_date" value="<?= $defaultDue ?>" required></label>
       <label>Notes (optional) <textarea name="notes" rows="2" placeholder="Accessories, shipping info…"></textarea></label>
       <label class="check"><input type="checkbox" name="notify" <?= config('send_loan_confirmation', true) ? 'checked' : '' ?>> Email the salesperson a confirmation now</label>
       <button>Register loan</button> <a href="loans.php">Cancel</a>
     </form>
     <?php
+    purpose_dialog();
     page_footer();
     exit;
 }
@@ -166,15 +165,12 @@ page_header('Loan #' . $id, $user);
   <form method="post" class="card">
     <h2>Details</h2>
     <?= csrf_field() ?><input type="hidden" name="action" value="update">
-    <label>Purpose
-      <select name="purpose">
-        <option <?= $loan['purpose'] === 'Demo' ? 'selected' : '' ?>>Demo</option>
-        <option <?= $loan['purpose'] === 'POC' ? 'selected' : '' ?>>POC</option>
-      </select>
-    </label>
+    <label>Purpose <?= purpose_select($loan['purpose']) ?></label>
     <label>Customer / project <input name="customer" value="<?= h($loan['customer']) ?>"></label>
-    <label>Due back <input type="date" name="due_date" value="<?= h($loan['due_date']) ?>" required></label>
-    <small class="muted">Changing the due date (an extension) restarts the reminders.</small>
+    <?php $noReturn = is_no_return($loan['due_date']); ?>
+    <label class="check"><input type="checkbox" name="no_return"<?= $noReturn ? ' checked' : '' ?>> Will not be returned</label>
+    <label>Due back <input type="date" name="due_date" value="<?= $noReturn ? h(date('Y-m-d', strtotime('+' . (int)config('default_loan_days', 30) . ' days'))) : h($loan['due_date']) ?>" required>
+    <small class="muted">Changing the due date (an extension) restarts the reminders.</small></label>
     <label>Notes <textarea name="notes" rows="3"><?= h($loan['notes']) ?></textarea></label>
     <button>Save changes</button>
   </form>
@@ -188,12 +184,14 @@ page_header('Loan #' . $id, $user);
       <label>Condition / notes <textarea name="return_notes" rows="2" placeholder="All accessories included?"></textarea></label>
       <button>Mark as returned</button>
     </form>
+    <?php if (!is_no_return($loan['due_date'])): ?>
     <form method="post" class="card">
       <h2>Reminder</h2>
       <?= csrf_field() ?><input type="hidden" name="action" value="remind">
       <p class="muted">Reminders go out automatically. Use this to send one right now.</p>
       <button>Send reminder now</button>
     </form>
+    <?php endif; ?>
   <?php else: ?>
     <form method="post" class="card">
       <?= csrf_field() ?><input type="hidden" name="action" value="undo_return">
@@ -219,4 +217,26 @@ page_header('Loan #' . $id, $user);
   <?php endforeach; ?>
 </table>
 <?php endif;
+purpose_dialog();
 page_footer();
+
+// The "Edit purposes" window, opened from "Edit purposes…" in the Purpose
+// drop down. Adding or removing saves at once (purposes.php), so what is
+// already filled in on the loan form is kept.
+function purpose_dialog(): void
+{
+    preg_match('/value="([^"]+)"/', csrf_field(), $m);
+    ?>
+    <dialog id="purpose-dialog" class="modal" data-csrf="<?= h($m[1]) ?>">
+      <h2>Loan purposes</h2>
+      <ul class="purpose-list"></ul>
+      <form class="purpose-add">
+        <input name="new_purpose" maxlength="50" placeholder="New purpose, e.g. Trade show" autocomplete="off">
+        <button>Add</button>
+      </form>
+      <p class="modal-msg"></p>
+      <div class="modal-foot"><button type="button" class="secondary close">Done</button></div>
+    </dialog>
+    <script defer src="js/loan-form.js?v=<?= filemtime(__DIR__ . '/js/loan-form.js') ?>"></script>
+    <?php
+}
