@@ -38,6 +38,7 @@ form.inline { display: inline; }
 .badge.orange { background: #fdebd3; color: #a35a00; }
 .badge.red { background: #fadbd8; color: #b0281a; }
 .badge.grey { background: #e7eaf0; color: #4a5468; }
+.badge.blue { background: #dde8fb; color: #1a4fa8; }
 .flash { padding: 10px 14px; border-radius: 6px; margin: 16px 0 0; background: #dff3e4; color: #1e7b3a; }
 .flash.err { background: #fadbd8; color: #b0281a; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
@@ -236,3 +237,15 @@ tr.just-added td { background: #fff8d6; animation: just-added 3s ease-out 1s for
 .live-val { font-weight: normal; color: #6b7385; margin-left: 6px; }
 .live-tip { margin: 4px 0 0; font-size: 13px; }
 #live-focus-wrap { margin-bottom: 10px; }
+
+/* ---------- Purpose editor (modal on Send out a unit / loan) ---------- */
+dialog.modal { border: 0; border-radius: 10px; padding: 20px 24px; width: min(420px, 92vw); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+dialog.modal::backdrop { background: rgba(20,25,35,.45); }
+dialog.modal h2 { margin-top: 0; }
+.purpose-list { list-style: none; padding: 0; margin: 0 0 12px; }
+.purpose-list li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #e7eaf0; }
+.purpose-add { display: flex; gap: 8px; }
+.purpose-add input { flex: 1; }
+.modal-msg { min-height: 1.2em; font-size: 14px; }
+.modal-msg.err { color: #b0281a; }
+.modal-foot { text-align: right; margin-top: 12px; }

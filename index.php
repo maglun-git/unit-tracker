@@ -42,7 +42,7 @@ page_header('Overview', $user);
     <td><?= h($l['model']) ?><br><small><?= h($l['serial_number']) ?></small></td>
     <td><?= h($l['person_name']) ?></td>
     <td><?= h($l['purpose']) ?><?= $l['customer'] ? ' · ' . h($l['customer']) : '' ?></td>
-    <td><?= h($l['due_date']) ?></td>
+    <td><?= due_text($l['due_date']) ?></td>
     <td><a href="loan_edit.php?id=<?= $l['id'] ?>">Open</a></td>
   </tr>
   <?php endforeach; ?>

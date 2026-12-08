@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS loans (
   id             INT AUTO_INCREMENT PRIMARY KEY,
   unit_id        INT NOT NULL,
   salesperson_id INT NOT NULL,
-  purpose        ENUM('Demo','POC') NOT NULL DEFAULT 'Demo',
+  purpose        VARCHAR(50) NOT NULL DEFAULT 'Demo',
   customer       VARCHAR(150) NULL,
   start_date     DATE NOT NULL,
   due_date       DATE NOT NULL,
@@ -96,3 +96,11 @@ CREATE TABLE IF NOT EXISTS email_templates (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   updated_by VARCHAR(100) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- The choices in the Purpose drop down (more can be added on the page).
+CREATE TABLE IF NOT EXISTS loan_purposes (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  name       VARCHAR(50) NOT NULL UNIQUE,
+  sort_order INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT IGNORE INTO loan_purposes (name, sort_order) VALUES ('Demo', 1), ('POC', 2), ('Certification', 3), ('AEC', 4);

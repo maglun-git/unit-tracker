@@ -48,7 +48,7 @@ function loan_placeholders(): array
         'model'             => 'Unit model',
         'serial'            => 'Serial number',
         'asset_tag'         => 'Asset tag (empty if none)',
-        'purpose'           => 'Demo or POC',
+        'purpose'           => 'Demo, POC, Certification, AEC…',
         'customer'          => 'Customer (empty if none)',
         'start_date'        => 'Date sent out',
         'due_date'          => 'Date due back',
@@ -218,13 +218,18 @@ function unknown_placeholders(string $code, string $text): array
 function send_template_email(string $to, string $code, array $values, array $cc = [], ?array &$debug = null): bool
 {
     [$subject, $body] = render_template($code, $values);
+    // A unit that will not be returned: turn "Please return it by Will not be
+    // returned." (standard confirmation text) into a sentence that reads well.
+    if (($values['due_date'] ?? '') === 'Will not be returned') {
+        $body = preg_replace('/Please return it by Will not be returned\./', 'It does not need to be returned.', $body);
+    }
     return send_email($to, $subject, $body, $cc, $debug, true);
 }
 
 // The values for a loan email (see loan_placeholders()).
 function loan_values(array $loan): array
 {
-    $fmt = fn($date) => date('j M Y', strtotime($date));
+    $fmt = fn($date) => is_no_return($date) ? 'Will not be returned' : date('j M Y', strtotime($date));
     $plural = fn($n) => $n . ' day' . ($n === 1 ? '' : 's');
     $days = days_until($loan['due_date']);
 

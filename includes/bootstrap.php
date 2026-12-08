@@ -130,11 +130,64 @@ function days_until(string $date): int
     return (int)$diff->format('%r%a');
 }
 
+// "Will not be returned": such loans get this due date (far in the future),
+// so they never become due or overdue and get no reminders.
+const NO_RETURN_DATE = '9999-12-31';
+
+function is_no_return(?string $due): bool
+{
+    return $due === NO_RETURN_DATE;
+}
+
+// The due date as shown in lists: the date, or "Not returned" for keeps.
+function due_text(?string $due): string
+{
+    return is_no_return($due) ? 'Not returned' : h($due);
+}
+
+// ---------- Loan purposes (Demo, POC, ...) ----------
+// The list lives in the table loan_purposes and can be extended from the
+// Purpose drop down ("Edit purposes…"). Falls back to the old two if the
+// table is not there yet (before migrate.php has run).
+function loan_purposes(): array
+{
+    try {
+        return q('SELECT name FROM loan_purposes ORDER BY sort_order, name')->fetchAll(PDO::FETCH_COLUMN);
+    } catch (PDOException $e) {
+        return ['Demo', 'POC'];
+    }
+}
+
+// The Purpose drop down, with "Edit purposes…" at the bottom.
+// $current is kept in the list even if it was removed later.
+function purpose_select(string $current = ''): string
+{
+    $list = loan_purposes();
+    if ($current !== '' && !in_array($current, $list, true)) $list[] = $current;
+    $html = '<select name="purpose" class="purpose-select">';
+    foreach ($list as $p) {
+        $html .= '<option' . ($p === $current ? ' selected' : '') . '>' . h($p) . '</option>';
+    }
+    return $html . '<option value="__edit__">Edit purposes…</option></select>';
+}
+
+// The purpose sent in by a form: must be one in the list (or the loan's old one).
+function posted_purpose(string $old = ''): string
+{
+    $p = trim($_POST['purpose'] ?? '');
+    $list = loan_purposes();
+    if (in_array($p, $list, true) || ($p !== '' && $p === $old)) return $p;
+    return $old !== '' ? $old : ($list[0] ?? 'Demo');
+}
+
 // A coloured label describing a loan's state.
 function loan_badge(array $loan): string
 {
     if (!empty($loan['returned_date'])) {
         return '<span class="badge grey">Returned</span>';
+    }
+    if (is_no_return($loan['due_date'])) {
+        return '<span class="badge blue">Kept, not returned</span>';
     }
     $d = days_until($loan['due_date']);
     if ($d < 0)  return '<span class="badge red">Overdue ' . (-$d) . ' d</span>';

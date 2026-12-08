@@ -181,7 +181,7 @@ if ($id !== null) {
             echo '<table><tr><th>Status</th><th>Holder</th><th>Purpose</th><th>Out</th><th>Due</th><th>Returned</th><th></th></tr>';
             foreach ($history as $l) {
                 echo '<tr><td>' . loan_badge($l) . '</td><td>' . h($l['person_name']) . '</td><td>' . h($l['purpose'])
-                    . '</td><td>' . h($l['start_date']) . '</td><td>' . h($l['due_date']) . '</td><td>' . h($l['returned_date'])
+                    . '</td><td>' . h($l['start_date']) . '</td><td>' . due_text($l['due_date']) . '</td><td>' . h($l['returned_date'])
                     . '</td><td><a href="loan_edit.php?id=' . $l['id'] . '">Open</a></td></tr>';
             }
             echo '</table>';

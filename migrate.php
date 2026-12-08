@@ -105,4 +105,24 @@ if (!column_exists('units', 'part_number')) {
     echo "Added units.part_number\n"; $done++;
 }
 
+// December 2026: editable list of loan purposes (Demo, POC, Certification, AEC, ...).
+// loans.purpose becomes plain text so new purposes can be used.
+if (!table_exists('loan_purposes')) {
+    q("CREATE TABLE loan_purposes (
+         id         INT AUTO_INCREMENT PRIMARY KEY,
+         name       VARCHAR(50) NOT NULL UNIQUE,
+         sort_order INT NOT NULL DEFAULT 0
+       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    foreach (['Demo', 'POC', 'Certification', 'AEC'] as $i => $name) {
+        q('INSERT IGNORE INTO loan_purposes (name, sort_order) VALUES (?, ?)', [$name, $i + 1]);
+    }
+    echo "Created table loan_purposes (Demo, POC, Certification, AEC)\n"; $done++;
+}
+$type = q("SELECT DATA_TYPE FROM information_schema.COLUMNS
+           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'loans' AND COLUMN_NAME = 'purpose'")->fetchColumn();
+if ($type === 'enum') {
+    q("ALTER TABLE loans MODIFY purpose VARCHAR(50) NOT NULL DEFAULT 'Demo'");
+    echo "Changed loans.purpose to text\n"; $done++;
+}
+
 echo $done ? "Database upgraded ($done change" . ($done === 1 ? '' : 's') . ").\n" : "Database already up to date.\n";
